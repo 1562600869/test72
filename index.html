@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>富文本编辑器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .editor-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .toolbar {
+            background: #f8f9fa;
+            padding: 10px;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 3px;
+            padding: 0 8px;
+            border-right: 1px solid #dee2e6;
+            align-items: center;
+        }
+
+        .toolbar-group:last-child {
+            border-right: none;
+        }
+
+        .toolbar button {
+            width: 36px;
+            height: 36px;
+            border: 1px solid transparent;
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .toolbar button:hover {
+            background: #e9ecef;
+            border-color: #dee2e6;
+        }
+
+        .toolbar button.active {
+            background: #007bff;
+            color: white;
+        }
+
+        .toolbar select {
+            height: 36px;
+            padding: 0 8px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            background: white;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .color-picker-btn {
+            width: 36px;
+            height: 36px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+        }
+
+        .color-picker-btn-inner {
+            width: 24px;
+            height: 4px;
+            background: #000000;
+            border-radius: 2px;
+        }
+
+        .color-picker-dropdown {
+            display: none;
+            position: absolute;
+            top: 50px;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 100;
+        }
+
+        .color-picker-dropdown.show {
+            display: block;
+        }
+
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 6px;
+        }
+
+        .color-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.15s, border-color 0.15s;
+        }
+
+        .color-swatch:hover {
+            transform: scale(1.15);
+            border-color: #666;
+        }
+
+        .toolbar input[type="file"] {
+            display: none;
+        }
+
+        .editor-content {
+            min-height: 500px;
+            padding: 20px;
+            outline: none;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        .editor-content:focus {
+            background: #fafafa;
+        }
+
+        .editor-content img {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .status-bar {
+            background: #f8f9fa;
+            padding: 10px 20px;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            color: #6c757d;
+        }
+
+        .word-count {
+            font-weight: 500;
+        }
+
+        .export-btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+
+        .export-btn:hover {
+            background: #0056b3;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .modal-content h3 {
+            margin-bottom: 16px;
+            font-size: 18px;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .modal-buttons button {
+            padding: 8px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .modal-cancel {
+            background: #e9ecef;
+            border: 1px solid #dee2e6;
+        }
+
+        .modal-confirm {
+            background: #007bff;
+            color: white;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="editor-container">
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <button id="btn-bold" title="加粗 (Ctrl+B)"><strong>B</strong></button>
+                <button id="btn-italic" title="斜体 (Ctrl+I)"><em>I</em></button>
+                <button id="btn-underline" title="下划线 (Ctrl+U)"><u>U</u></button>
+                <button id="btn-strikethrough" title="删除线"><s>S</s></button>
+            </div>
+
+            <div class="toolbar-group">
+                <select id="font-size">
+                    <option value="12px">小</option>
+                    <option value="16px" selected>中</option>
+                    <option value="20px">大</option>
+                    <option value="28px">超大</option>
+                </select>
+            </div>
+
+            <div class="toolbar-group" style="position: relative;">
+                <button id="btn-color" class="color-picker-btn" title="字体颜色">
+                    <div class="color-picker-btn-inner" id="color-indicator"></div>
+                </button>
+                <div class="color-picker-dropdown" id="color-picker-dropdown">
+                    <div class="color-grid" id="color-grid"></div>
+                </div>
+            </div>
+
+            <div class="toolbar-group">
+                <button id="btn-align-left" title="左对齐">⬅</button>
+                <button id="btn-align-center" title="居中">⬌</button>
+                <button id="btn-align-right" title="右对齐">➡</button>
+                <button id="btn-align-justify" title="两端对齐">☰</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button id="btn-ol" title="有序列表">1.</button>
+                <button id="btn-ul" title="无序列表">•</button>
+            </div>
+
+            <div class="toolbar-group">
+                <button id="btn-link" title="插入链接">🔗</button>
+                <button id="btn-image" title="插入图片">🖼</button>
+                <input type="file" id="image-input" accept="image/*">
+            </div>
+
+            <div class="toolbar-group">
+                <button id="btn-undo" title="撤销 (Ctrl+Z)">↩</button>
+                <button id="btn-redo" title="重做 (Ctrl+Y)">↪</button>
+                <button id="btn-clear" title="清除格式">✕</button>
+            </div>
+        </div>
+
+        <div class="editor-content" id="editor" contenteditable="true">
+            <p>开始编辑...</p>
+        </div>
+
+        <div class="status-bar">
+            <div class="word-count">字数: <span id="word-count">0</span></div>
+            <button class="export-btn" id="export-btn">导出 HTML</button>
+        </div>
+    </div>
+
+    <div class="modal" id="link-modal">
+        <div class="modal-content">
+            <h3>插入链接</h3>
+            <input type="text" id="link-url" placeholder="请输入链接地址 (如: https://example.com)">
+            <div class="modal-buttons">
+                <button class="modal-cancel" id="link-cancel">取消</button>
+                <button class="modal-confirm" id="link-confirm">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class RichEditor {
+            constructor() {
+                this.editor = document.getElementById('editor');
+                this.historyStack = [];
+                this.historyIndex = -1;
+                this.maxHistory = 50;
+                this.ignoreHistory = false;
+                this.savedSelection = null;
+                this.currentColor = '#000000';
+                
+                this.colors = [
+                    '#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#ffffff',
+                    '#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff', '#4a86e8', '#0000ff',
+                    '#9900ff', '#ff00ff', '#e6b8af', '#f4cccc', '#fce5cd', '#fff2cc', '#d9ead3', '#d0e0e3',
+                    '#c9daf8', '#cfe2f3', '#d9d2e9', '#ead1dc', '#dd7e6b', '#ea9999', '#f9cb9c', '#ffe599',
+                    '#b6d7a8', '#a2c4c9', '#a4c2f4', '#9fc5e8', '#b4a7d6', '#d5a6bd', '#cc4125', '#e06666',
+                    '#f6b26b', '#ffd966', '#93c47d', '#76a5af', '#6d9eeb', '#6fa8dc', '#8e7cc3', '#c27ba0'
+                ];
+                
+                this.init();
+            }
+
+            init() {
+                this.initColorPicker();
+                this.bindEvents();
+                this.saveState();
+                this.updateWordCount();
+            }
+
+            initColorPicker() {
+                const colorGrid = document.getElementById('color-grid');
+                this.colors.forEach(color => {
+                    const swatch = document.createElement('div');
+                    swatch.className = 'color-swatch';
+                    swatch.style.backgroundColor = color;
+                    swatch.dataset.color = color;
+                    swatch.addEventListener('click', () => this.selectColor(color));
+                    colorGrid.appendChild(swatch);
+                });
+            }
+
+            selectColor(color) {
+                this.currentColor = color;
+                document.getElementById('color-indicator').style.backgroundColor = color;
+                this.setFontColor(color);
+                this.hideColorPicker();
+            }
+
+            showColorPicker() {
+                document.getElementById('color-picker-dropdown').classList.add('show');
+            }
+
+            hideColorPicker() {
+                document.getElementById('color-picker-dropdown').classList.remove('show');
+            }
+
+            bindEvents() {
+                document.getElementById('btn-bold').addEventListener('click', () => this.execCommand('bold'));
+                document.getElementById('btn-italic').addEventListener('click', () => this.execCommand('italic'));
+                document.getElementById('btn-underline').addEventListener('click', () => this.execCommand('underline'));
+                document.getElementById('btn-strikethrough').addEventListener('click', () => this.execCommand('strikeThrough'));
+                
+                document.getElementById('font-size').addEventListener('change', (e) => this.setFontSize(e.target.value));
+                
+                document.getElementById('btn-color').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.showColorPicker();
+                });
+                
+                document.addEventListener('click', (e) => {
+                    if (!e.target.closest('.color-picker-dropdown') && !e.target.closest('#btn-color')) {
+                        this.hideColorPicker();
+                    }
+                });
+                
+                document.getElementById('btn-align-left').addEventListener('click', () => this.setAlign('left'));
+                document.getElementById('btn-align-center').addEventListener('click', () => this.setAlign('center'));
+                document.getElementById('btn-align-right').addEventListener('click', () => this.setAlign('right'));
+                document.getElementById('btn-align-justify').addEventListener('click', () => this.setAlign('justify'));
+                
+                document.getElementById('btn-ol').addEventListener('click', () => this.execCommand('insertOrderedList'));
+                document.getElementById('btn-ul').addEventListener('click', () => this.execCommand('insertUnorderedList'));
+                
+                document.getElementById('btn-link').addEventListener('click', () => this.showLinkModal());
+                document.getElementById('btn-image').addEventListener('click', () => document.getElementById('image-input').click());
+                document.getElementById('image-input').addEventListener('change', (e) => this.insertImage(e));
+                
+                document.getElementById('btn-undo').addEventListener('click', () => this.undo());
+                document.getElementById('btn-redo').addEventListener('click', () => this.redo());
+                document.getElementById('btn-clear').addEventListener('click', () => this.clearFormat());
+                
+                document.getElementById('link-cancel').addEventListener('click', () => this.hideLinkModal());
+                document.getElementById('link-confirm').addEventListener('click', () => this.insertLink());
+                
+                document.getElementById('export-btn').addEventListener('click', () => this.exportHTML());
+                
+                this.editor.addEventListener('input', () => {
+                    if (!this.ignoreHistory) {
+                        this.saveState();
+                    }
+                    this.updateWordCount();
+                });
+                
+                this.editor.addEventListener('keydown', (e) => this.handleKeydown(e));
+                
+                this.editor.addEventListener('mouseup', () => this.updateButtonStates());
+                this.editor.addEventListener('keyup', () => this.updateButtonStates());
+            }
+
+            execCommand(command, value = null) {
+                this.saveSelection();
+                document.execCommand(command, false, value);
+                this.editor.focus();
+                this.saveState();
+                this.updateButtonStates();
+            }
+
+            setFontSize(size) {
+                this.saveSelection();
+                document.execCommand('fontSize', false, '7');
+                const fontElements = this.editor.querySelectorAll('font[size="7"]');
+                fontElements.forEach(el => {
+                    el.removeAttribute('size');
+                    el.style.fontSize = size;
+                });
+                this.editor.focus();
+                this.saveState();
+            }
+
+            setFontColor(color) {
+                this.execCommand('foreColor', color);
+            }
+
+            setAlign(align) {
+                this.execCommand('justify' + align.charAt(0).toUpperCase() + align.slice(1));
+            }
+
+            saveSelection() {
+                const selection = window.getSelection();
+                if (selection.rangeCount > 0) {
+                    this.savedSelection = selection.getRangeAt(0).cloneRange();
+                }
+            }
+
+            restoreSelection() {
+                if (this.savedSelection) {
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(this.savedSelection);
+                }
+            }
+
+            showLinkModal() {
+                this.saveSelection();
+                document.getElementById('link-modal').classList.add('show');
+                document.getElementById('link-url').focus();
+            }
+
+            hideLinkModal() {
+                document.getElementById('link-modal').classList.remove('show');
+                document.getElementById('link-url').value = '';
+            }
+
+            insertLink() {
+                const url = document.getElementById('link-url').value.trim();
+                if (url) {
+                    this.restoreSelection();
+                    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                        this.execCommand('createLink', 'https://' + url);
+                    } else {
+                        this.execCommand('createLink', url);
+                    }
+                }
+                this.hideLinkModal();
+            }
+
+            insertImage(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        this.execCommand('insertImage', event.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+                e.target.value = '';
+            }
+
+            clearFormat() {
+                this.execCommand('removeFormat');
+                this.execCommand('unlink');
+            }
+
+            saveState() {
+                const content = this.editor.innerHTML;
+                
+                if (this.historyIndex < this.historyStack.length - 1) {
+                    this.historyStack = this.historyStack.slice(0, this.historyIndex + 1);
+                }
+                
+                if (this.historyStack.length === 0 || this.historyStack[this.historyStack.length - 1] !== content) {
+                    this.historyStack.push(content);
+                    
+                    if (this.historyStack.length > this.maxHistory) {
+                        this.historyStack.shift();
+                    } else {
+                        this.historyIndex++;
+                    }
+                }
+            }
+
+            undo() {
+                if (this.historyIndex > 0) {
+                    this.ignoreHistory = true;
+                    this.historyIndex--;
+                    this.editor.innerHTML = this.historyStack[this.historyIndex];
+                    this.ignoreHistory = false;
+                    this.updateWordCount();
+                }
+            }
+
+            redo() {
+                if (this.historyIndex < this.historyStack.length - 1) {
+                    this.ignoreHistory = true;
+                    this.historyIndex++;
+                    this.editor.innerHTML = this.historyStack[this.historyIndex];
+                    this.ignoreHistory = false;
+                    this.updateWordCount();
+                }
+            }
+
+            handleKeydown(e) {
+                if (e.ctrlKey || e.metaKey) {
+                    if (e.key === 'z' && !e.shiftKey) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.undo();
+                    } else if ((e.key === 'y') || (e.key === 'z' && e.shiftKey)) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.redo();
+                    } else if (e.key === 'b') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.execCommand('bold');
+                    } else if (e.key === 'i') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.execCommand('italic');
+                    } else if (e.key === 'u') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        this.execCommand('underline');
+                    }
+                }
+            }
+
+            updateButtonStates() {
+                document.getElementById('btn-bold').classList.toggle('active', document.queryCommandState('bold'));
+                document.getElementById('btn-italic').classList.toggle('active', document.queryCommandState('italic'));
+                document.getElementById('btn-underline').classList.toggle('active', document.queryCommandState('underline'));
+            }
+
+            updateWordCount() {
+                const text = this.editor.innerText || this.editor.textContent;
+                const count = text.replace(/\s/g, '').length;
+                document.getElementById('word-count').textContent = count;
+            }
+
+            convertStylesToInline(element) {
+                if (element.nodeType !== Node.ELEMENT_NODE) return;
+                
+                const computed = window.getComputedStyle(element);
+                const stylesToKeep = [
+                    'font-size',
+                    'color',
+                    'font-weight',
+                    'font-style',
+                    'text-decoration',
+                    'text-align',
+                    'font-family',
+                    'line-height',
+                    'background-color'
+                ];
+                
+                let inlineStyle = '';
+                stylesToKeep.forEach(prop => {
+                    const value = computed.getPropertyValue(prop);
+                    if (value && value !== 'normal' && value !== 'none' && value !== '400') {
+                        if (prop === 'font-weight' && value === '400') return;
+                        inlineStyle += `${prop}: ${value}; `;
+                    }
+                });
+                
+                if (element.style.cssText) {
+                    inlineStyle = element.style.cssText + ' ' + inlineStyle;
+                }
+                
+                if (inlineStyle.trim()) {
+                    element.style.cssText = inlineStyle;
+                }
+                
+                Array.from(element.children).forEach(child => {
+                    this.convertStylesToInline(child);
+                });
+            }
+
+            exportHTML() {
+                const clone = this.editor.cloneNode(true);
+                this.convertStylesToInline(clone);
+                const content = clone.innerHTML;
+                
+                const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导出文档</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        img {
+            max-width: 100%;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+${content}
+</body>
+</html>`;
+                
+                const blob = new Blob([html], { type: 'text/html' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'document.html';
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            new RichEditor();
+        });
+    </script>
+</body>
+</html>
